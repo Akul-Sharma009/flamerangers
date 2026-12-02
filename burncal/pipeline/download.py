@@ -24,6 +24,9 @@ REGIONS = Path(__file__).resolve().parents[2] / "contract" / "regions.geojson"
 SP_END = {"MODIS": date(2026, 8, 31), "VIIRS": date(2026, 7, 31)}  # last standard-processing day in FIRMS (14 Nov)
 SNPP_LAST = date(2026, 11, 2)
 WINDOW_DAYS, WORKERS, ATTEMPTS = 5, 4, 5
+# Seconds to wait before each retry. They add up to more than FIRMS's 10-minute transaction window, so a key
+# that hit its limit (5000 per 10 minutes; a large window costs about 10) is free again before the last try.
+BACKOFF_S = (30, 120, 330, 660)
 
 
 # Covered areas that are not featured regions (no contract change; their cells are not evaluated).
@@ -76,14 +79,17 @@ def windows(a: date, b: date):
 
 def _fetch(args):
     extent, source, start, days = args
+    reason = "not CSV"
     for attempt in range(ATTEMPTS):
         try:
             text = firms.area_csv(source, extent, start.isoformat(), days)
             if text.lower().startswith("latitude"):
                 return text
-        except RuntimeError:
-            pass
-        time.sleep(10 * (attempt + 1))
+        except RuntimeError as exc:  # firms withholds the URL, so the message holds no key
+            reason = str(exc)
+        if attempt < ATTEMPTS - 1:
+            time.sleep(BACKOFF_S[min(attempt, len(BACKOFF_S) - 1)])
+    print(f"{source} window {start.isoformat()} failed after {ATTEMPTS} attempts: {reason}", file=sys.stderr, flush=True)
     return None
 
 

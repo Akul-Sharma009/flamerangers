@@ -53,3 +53,29 @@ def test_6_2_download_keeps_good_windows_and_retries_only_failed_ones(tmp_path, 
     text = (tmp_path / "MODIS_SP_2024.csv").read_text()
     assert text.splitlines()[0] == HEADER.strip() and len(text.splitlines()) == 4
     assert not (tmp_path / ".parts").exists() or not any((tmp_path / ".parts").iterdir())
+
+
+def test_2_9_a_window_retries_past_the_firms_limit_window_and_says_why(monkeypatch, capsys):
+    """FIRMS allows 5000 transactions per 10 minutes. A window that keeps failing is retried until the waits pass
+    10 minutes, with no wait after the last try, and the reason is printed (never a URL)."""
+    sleeps = []
+    def fail(source, extent, start, days):
+        raise RuntimeError("FIRMS returned no CSV (bad key, limit reached or bad request)")
+    monkeypatch.setattr(download.firms, "area_csv", fail)
+    monkeypatch.setattr(download.time, "sleep", sleeps.append)
+    assert download._fetch(((90.0, -10.0, 110.0, 10.0), "VIIRS_SNPP_SP", date(2026, 8, 19), 5)) is None
+    assert len(sleeps) == download.ATTEMPTS - 1 and sum(sleeps) > 600
+    err = capsys.readouterr().err
+    assert "VIIRS_SNPP_SP window 2026-08-19 failed" in err and "limit reached" in err and "http" not in err.lower()
+
+
+def test_2_9_a_window_that_recovers_is_kept(monkeypatch):
+    tries = []
+    def flaky(source, extent, start, days):
+        tries.append(1)
+        if len(tries) < 3:
+            raise RuntimeError("FIRMS request failed (TimeoutError); URL withheld")
+        return "latitude,longitude,acq_date\n1.0,2.0,2026-08-19\n"
+    monkeypatch.setattr(download.firms, "area_csv", flaky)
+    monkeypatch.setattr(download.time, "sleep", lambda s: None)
+    assert download._fetch(((90.0, -10.0, 110.0, 10.0), "VIIRS_SNPP_SP", date(2026, 8, 19), 5)).startswith("latitude")

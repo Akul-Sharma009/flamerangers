@@ -797,6 +797,8 @@ The points where the plan left room are listed in `DECISIONS.md` ("Contract 0.2.
 
 ## Next
 
+**As of 2 Dec:** the daily refresh failed every run from 22 Nov to 1 Dec: FIRMS moved its last VIIRS standard day to 31 Aug, so every region's 2026 standard files were fetched again, the FIRMS key passed its 5,000 transactions per 10 minutes, and the retries gave up after 150 seconds. Retries now wait out the limit and log why a window failed; the workflow sets `pipefail` (`DECISIONS.md`, 2 Dec). Production served data through 20 Nov until the next run passes.
+
 **As of 18 Nov:** the daily refresh failed every run from 15 Nov (runs 5 to 8) at "Check the numbers agree": a hotspot on 110°E, the edge Sumatra's and Kalimantan's extents share, was counted twice for Kalimantan. Fixed in `publish.py` (`DECISIONS.md`, 18 Nov). Production serves data through 14 Nov until the next run passes; run the workflow by hand after merging, or wait for 09:30 SGT.
 
 **As of 15 Nov 20:45 SGT (build stops 21:00):**

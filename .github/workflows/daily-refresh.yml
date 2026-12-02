@@ -54,6 +54,7 @@ jobs:
         env:
           FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
         run: |
+          set -o pipefail  # a failed refresh fails here, not as a missing version in the next step
           uv run python -m burncal.pipeline.parity
           V=$(uv run python -m burncal.pipeline.refresh store/published hf/state/raw hf/state work/refresh \
                 --noaa20-check="hf/store/versions/$PREVIOUS/noaa20_check.json" | tail -n 1)
